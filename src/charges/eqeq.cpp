@@ -170,7 +170,7 @@ namespace OpenBabel
     // Formulate problem as A x = b, where x is the calculated partial charges
     // First equation is a simple overall balance: sum(Q) = 0
     A.row(0) = Eigen::VectorXf::Ones(N);
-    b(0) = 0;
+    b(0) = static_cast<float>(mol.GetTotalCharge());
 
     // Remaining equations are based off of the fact that, at equilibrium, the
     // energy of the system changes equally for a change in any charge:
@@ -180,7 +180,13 @@ namespace OpenBabel
 
     // The solution is a list of charges in the system
     x = A.colPivHouseholderQr().solve(b);
-
+    
+    if (!x.allFinite())
+    {
+      obErrorLog.ThrowError(__FUNCTION__, "EQEq produced non-finite charges (coincident or missing atomic coordinates?).", obError);
+      return false;
+    }
+    
     // Now we are done calculating, pass all this back to OpenBabel molecule
     mol.SetPartialChargesPerceived();
     OBPairData *dp = new OBPairData;
