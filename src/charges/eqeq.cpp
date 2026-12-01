@@ -166,7 +166,7 @@ namespace OpenBabel
     }
 
     // Formulate problem as A x = b, where x is the calculated partial charges
-    // First equation is a simple overall balance: sum(Q) = 0
+    // First equation is a simple overall balance: sum(Q) = total molecular charge
     A.row(0) = Eigen::VectorXf::Ones(N);
     b(0) = static_cast<float>(mol.GetTotalCharge());
 
