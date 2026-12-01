@@ -128,7 +128,13 @@ namespace OpenBabel
     {
       // Get unit cell and calculate its Fourier transform + volume
       obuc = (OBUnitCell *) mol.GetData(OBGenericDataType::UnitCell);
-      unitcell = obuc->GetCellMatrix();
+
+      // GetCellMatrix() returns the lattice vectors as its ROWS, but the
+      // periodic image offset u*a + v*b + w*c needs them as COLUMNS, because
+      // matrix3x3 * vector3 forms row-by-vector dot products. Transposing once
+      // here makes `unitcell * uvw` the image offset, and makes the reciprocal
+      // matrix built on the next line come out right too (2*PI * L^-1).
+      unitcell = obuc->GetCellMatrix().transpose();
       fourier = (2 * PI * unitcell.inverse()).transpose();
       cellVolume = obuc->GetCellVolume();
 
@@ -156,14 +162,13 @@ namespace OpenBabel
         {
           J_ij(i, j) = GetNonperiodicJij(J(i), J(j), atom->GetDistance(j + 1), (i == j));
         }
-        return false;
       }
     }
 
     // Formulate problem as A x = b, where x is the calculated partial charges
-    // First equation is a simple overall balance: sum(Q) = 0
+    // First equation is a simple overall balance: sum(Q) = total molecular charge
     A.row(0) = Eigen::VectorXf::Ones(N);
-    b(0) = 0;
+    b(0) = static_cast<float>(mol.GetTotalCharge());
 
     // Remaining equations are based off of the fact that, at equilibrium, the
     // energy of the system changes equally for a change in any charge:
@@ -173,6 +178,12 @@ namespace OpenBabel
 
     // The solution is a list of charges in the system
     x = A.colPivHouseholderQr().solve(b);
+
+    if (!x.allFinite())
+    {
+      obErrorLog.ThrowError(__FUNCTION__, "EQEq produced non-finite charges (coincident or missing atomic coordinates?).", obError);
+      return false;
+    }
 
     // Now we are done calculating, pass all this back to OpenBabel molecule
     mol.SetPartialChargesPerceived();
