@@ -128,8 +128,7 @@ namespace OpenBabel
     {
       // Get unit cell and calculate its Fourier transform + volume
       obuc = (OBUnitCell *) mol.GetData(OBGenericDataType::UnitCell);
-      // 
-      // unitcell = obuc->GetCellMatrix();
+
       // GetCellMatrix() returns the lattice vectors as its ROWS, but the
       // periodic image offset u*a + v*b + w*c needs them as COLUMNS, because
       // matrix3x3 * vector3 forms row-by-vector dot products. Transposing once
@@ -163,7 +162,6 @@ namespace OpenBabel
         {
           J_ij(i, j) = GetNonperiodicJij(J(i), J(j), atom->GetDistance(j + 1), (i == j));
         }
-        // return false; // deleted to lets both loops run to completion
       }
     }
 
@@ -180,13 +178,13 @@ namespace OpenBabel
 
     // The solution is a list of charges in the system
     x = A.colPivHouseholderQr().solve(b);
-    
+
     if (!x.allFinite())
     {
       obErrorLog.ThrowError(__FUNCTION__, "EQEq produced non-finite charges (coincident or missing atomic coordinates?).", obError);
       return false;
     }
-    
+
     // Now we are done calculating, pass all this back to OpenBabel molecule
     mol.SetPartialChargesPerceived();
     OBPairData *dp = new OBPairData;
