@@ -1742,14 +1742,14 @@ namespace OpenBabel
   {
     // Create a set of unvisited CT stereos
     OBStereoFacade facade(&mol);
-    std::set<OBCisTransStereo*> cistrans;
+    std::map<unsigned int, OBCisTransStereo*> cistrans;
     FOR_BONDBFS_OF_MOL(b, mol) // Probably no real advantage in the BFS part
     {
       if (b->GetBondOrder() != 2 || !facade.HasCisTransStereo(b->GetId())) continue;
       OBCisTransStereo *ct = facade.GetCisTransStereo(b->GetId());
       OBCisTransStereo::Config cfg = ct->GetConfig();
       if (ct->GetConfig().specified)
-        cistrans.insert(ct);
+        cistrans.emplace(b->GetIdx(), ct);
     }
 
     // Initialise two opposite configurations for up/downness
@@ -1761,17 +1761,20 @@ namespace OpenBabel
     alt_config[1] = config[0]; alt_config[2] = alt_config[1];
 
     // Initialize the stack
-    std::vector<OBCisTransStereo *> stack;
+    std::vector<unsigned int> stack;
 
     // Keep looping until all CT stereos have been handled
     while (cistrans.size() > 0) {
-      stack.push_back( *(cistrans.begin()) );
+      stack.push_back(cistrans.begin()->first);
 
       // This loop uses the stack to handle a conjugated dbl bond system
       while (stack.size() > 0) {
-        OBCisTransStereo *ct = stack.back();
+        const auto next = cistrans.find(stack.back());
         stack.pop_back();
-        cistrans.erase(ct);
+        if (next == cistrans.end())
+          continue;
+        OBCisTransStereo *ct = next->second;
+        cistrans.erase(next);
         OBCisTransStereo::Config cfg = ct->GetConfig();
 
         // ****************** START OF HANDLING ONE DOUBLE BOND ******************************
@@ -1806,16 +1809,15 @@ namespace OpenBabel
         // ******************** END OF HANDLING ONE DOUBLE BOND ******************************
 
         // Find any conjugated CT stereos and put them on the stack
-        set<OBCisTransStereo*>::iterator ChiralSearch;
+        map<unsigned int, OBCisTransStereo*>::iterator ChiralSearch;
         for (ChiralSearch = cistrans.begin(); ChiralSearch != cistrans.end(); ChiralSearch++)
         {
           // Are any of the refs of cfg on stereo double bonds?
-          OBCisTransStereo::Config cscfg = (*ChiralSearch)->GetConfig();
+          OBCisTransStereo::Config cscfg = ChiralSearch->second->GetConfig();
           if (std::find(cfg.refs.begin(), cfg.refs.end(), cscfg.begin) != cfg.refs.end() ||
               std::find(cfg.refs.begin(), cfg.refs.end(), cscfg.end)   != cfg.refs.end())
           {
-            stack.push_back(*ChiralSearch);
-            //stack.insert(stack.begin(), *ChiralSearch);
+            stack.push_back(ChiralSearch->first);
           }
         }
 
