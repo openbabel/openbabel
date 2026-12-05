@@ -544,7 +544,7 @@ bool ChemDrawBinaryXFormat::DoFragmentImpl(CDXReader& cdxr, OBMol* pmol,
           break;
         default:
           if(tag & kCDXTag_Object) //unhandled object
-            while(cdxr.ReadNext());
+            cdxr.IgnoreObject();
         }
       }
       //All properties of Node have now been read
