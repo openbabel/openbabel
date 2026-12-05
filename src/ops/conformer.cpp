@@ -71,6 +71,7 @@ namespace OpenBabel
           " --mutability #   mutation frequency (default = 5)\n"
           " --convergence #  number of identical generations before convergence is reached\n"
           " --score #        scoring function [rmsd|energy|minrmsd|minenergy] (default = rmsd)\n"
+          " --quiet          suppress genetic search progress (except --printrot output)\n"
           " customize the filter used to sort out wrong conformers\n"
           " --csfilter #     the filtering algorithm [steric] (default=steric)\n"
           " --cutoff #       absolute distance in Anstroms below which atoms are considered to clash\n"
@@ -217,6 +218,8 @@ namespace OpenBabel
         score = iter->second;
 
       OBConformerSearch cs;
+      if (pmap->count("quiet") && !pmap->count("printrot"))
+        cs.SetLogStream(nullptr);
       std::unique_ptr<OBConformerScore> s;
       if (score == "energy")
         s.reset(new OBEnergyConformerScore{});

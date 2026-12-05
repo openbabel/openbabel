@@ -654,7 +654,8 @@ namespace OpenBabel {
           score = MakeSelection();
         }
       if (OB_ISNAN(score)) {
-          (*m_logstream) << "The current score is not a number, will not continue." << std::endl << std::endl;
+          std::ostream& log = m_logstream ? *m_logstream : std::cerr;
+          log << "The current score is not a number, will not continue." << std::endl << std::endl;
           return;
       }
       if (i == 0)
