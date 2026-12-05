@@ -55,6 +55,10 @@ namespace OpenBabel
 
 "Multiple molecules / frames can be contained within one file.\n\n"
 
+"Standard XYZ records do not encode bond orders or atom-specific spin multiplicities.\n"
+"Open Babel can infer bonds from coordinates, but the inferred bonds and total\n"
+"spin multiplicity do not identify the atom carrying an unpaired electron.\n\n"
+
 "On **output**, the first line written is the number of atoms in the molecule\n"
 "(warning - the number of digits is limited to three for some programs,\n"
 "e.g. Maestro). Line two is the title of the molecule or the filename if\n"
