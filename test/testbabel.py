@@ -532,6 +532,8 @@ c1nn[nH]n1
             
     def testOBRMS(self):
         '''Sanity checks for obrms'''
+        if not os.path.isfile(executable("obrms")):
+            self.skipTest("obrms is not available in this build")
         sdffile = self.getTestFile('testsym_2Dtests.sdf')
         nmols = 7
         output, err = run_exec(None, ["obrms", "-t", "10", sdffile, sdffile])
