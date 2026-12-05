@@ -370,6 +370,13 @@ GASTEIGER
         self.assertEqual(numatoms, 4)
 
 class TestOBPybelNoDraw(TestPybel):
+    def testFormatListingsWithMissingPlugins(self):
+        self.assertEqual(self.toolkit._formatstodict([
+            '',
+            'charges',
+            'smi -- SMILES -- alias [Read-only]',
+        ]), {'smi': 'SMILES -- alias'})
+
     def testDraw(self):
        """No drawing done"""
        pass
