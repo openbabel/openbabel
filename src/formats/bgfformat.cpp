@@ -41,7 +41,9 @@ namespace OpenBabel
     {
       return
         "MSI BGF format\n"
-        "No comments yet\n";
+        "Reads and writes one molecule with atom coordinates, bond connectivity\n"
+        "and bond orders. Unit-cell dimensions and angles\n"
+        "are read from and written to CRYSTX records when present.\n";
     }
 
     const char* SpecificationURL() override
