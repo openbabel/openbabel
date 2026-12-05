@@ -24,8 +24,8 @@ conv.ReadFile(mol, filename)
 
 # Find the MMFF94 force field.
 ff = openbabel.OBForceField.FindForceField("MMFF94")
-if ff == 0:
-  print("Could not find forcefield")
+if ff is None:
+  sys.exit("Could not find the MMFF94 force field. Check the Open Babel plugin installation.")
 
 # Set the log level to low since we only want to print out the conformer search
 # steps and not all individual interactions for each call to Energy()
@@ -36,8 +36,8 @@ ff.SetLogLevel(openbabel.OBFF_LOGLVL_LOW)
 ff.SetLogToStdErr()
 
 # Setup the molecule. This assigns atoms types, charges and parameters
-if ff.Setup(mol) == 0:
-  print("Could not setup forcefield")
+if not ff.Setup(mol):
+  sys.exit("Could not set up the MMFF94 force field for this molecule.")
 
 # Weighted rotor search: generate 25 conformers, optimize each conformer for
 # 500 steps.
