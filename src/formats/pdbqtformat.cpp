@@ -685,7 +685,8 @@ namespace OpenBabel
 
   static bool IsImide(OBBond* querybond)
   {
-    if (querybond->GetBondOrder() != 2)
+    // An aromatic C=N bond is not the imine bond of an amidine.
+    if (querybond->GetBondOrder() != 2 || querybond->IsAromatic())
       return(false);
 
     OBAtom* bgn = querybond->GetBeginAtom();
