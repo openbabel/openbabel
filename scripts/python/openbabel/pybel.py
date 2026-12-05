@@ -58,13 +58,16 @@ else:
         tk = None
 
 
-def _formatstodict(list):
+def _formatstodict(formats):
     if sys.platform[:4] == "java":
-        list = [list.get(i) for i in range(list.size())]
-    broken = [x.replace("[Read-only]", "").replace("[Write-only]", "").split(
-              " -- ") for x in list]
-    broken = [(x, y.strip()) for x, y in broken]
-    return dict(broken)
+        formats = [formats.get(i) for i in range(formats.size())]
+    result = {}
+    for entry in formats:
+        name, separator, description = entry.partition(" -- ")
+        if separator and name.strip():
+            description = description.replace("[Read-only]", "").replace("[Write-only]", "")
+            result[name] = description.strip()
+    return result
 
 
 def _getplugins(findplugin, names):
