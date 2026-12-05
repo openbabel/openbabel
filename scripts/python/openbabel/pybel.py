@@ -531,7 +531,10 @@ class Molecule(object):
                     of available charge models (in shell, `obabel -L charges`)
 
         This method populates the `partialcharge` attribute of each atom
-        in the molecule in place.
+        in the molecule in place. The Gasteiger model uses the current
+        partial charges as its starting values, so applying it again to the
+        same molecule can give different results. Use a fresh molecule for
+        each independent calculation.
         """
         model = model.lower()
         try:
