@@ -156,7 +156,6 @@ namespace OpenBabel
         {
           J_ij(i, j) = GetNonperiodicJij(J(i), J(j), atom->GetDistance(j + 1), (i == j));
         }
-        return false;
       }
     }
 
