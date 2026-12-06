@@ -93,6 +93,9 @@ namespace OpenBabel
     int numNeighbors[3];
     OBAtom *atom;
 
+    if (N == 0)
+      return false;
+
     // If parameters have not yet been loaded, do that
     if (!_paramFileLoaded)
     {
@@ -154,9 +157,13 @@ namespace OpenBabel
         atom = mol.GetAtom(i + 1);
         for (j = 0; j < N; j++)
         {
-          J_ij(i, j) = GetNonperiodicJij(J(i), J(j), atom->GetDistance(j + 1), (i == j));
+          const double distance = atom->GetDistance(j + 1);
+          if (i != j && !(distance > 0.0)) {
+            obErrorLog.ThrowError(__FUNCTION__, "EQEq requires distinct coordinates for each atom.", obError);
+            return false;
+          }
+          J_ij(i, j) = GetNonperiodicJij(J(i), J(j), distance, (i == j));
         }
-        return false;
       }
     }
 
