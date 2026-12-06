@@ -673,6 +673,7 @@ namespace OpenBabel
 
     OBAtom *atom;
     OBResidue *res;
+    bool warnedResidueNameTruncation = false;
     for (i = 1; i <= mol.NumAtoms(); i++)
       {
         atom = mol.GetAtom(i);
@@ -692,7 +693,15 @@ namespace OpenBabel
         if ((res = atom->GetResidue()) != nullptr)
           {
             het = res->IsHetAtom(atom);
-            snprintf(the_res,4,"%s",(char*)res->GetName().c_str());
+            const string residueName = res->GetName();
+            if (residueName.size() > 3 && !warnedResidueNameTruncation)
+              {
+                obErrorLog.ThrowError(__FUNCTION__,
+                  "PDB residue names longer than three characters are truncated (e.g. '"
+                  + residueName + "'). Use mmCIF to preserve the full name.", obWarning);
+                warnedResidueNameTruncation = true;
+              }
+            snprintf(the_res,4,"%s",residueName.c_str());
             the_res[4] = '\0';
             snprintf(type_name,5,"%s",(char*)res->GetAtomID(atom).c_str());
             the_chain = res->GetChain();
