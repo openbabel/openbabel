@@ -12,7 +12,10 @@ if os.name == "nt":
 
 if "${BUILD_BY_PIP}" == "ON":
     os.environ["BABEL_LIBDIR"] = os.path.join(base_dir, "lib", "openbabel", __version__)
-    os.environ["BABEL_DATADIR"] = os.path.join(base_dir, "share", "openbabel", __version__)
+    if os.name == "nt":
+        os.environ["BABEL_DATADIR"] = os.path.join(base_dir, "bin", "data")
+    else:
+        os.environ["BABEL_DATADIR"] = os.path.join(base_dir, "share", "openbabel", __version__)
 
 from . import openbabel
 
