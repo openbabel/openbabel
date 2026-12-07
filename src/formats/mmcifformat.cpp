@@ -109,6 +109,7 @@ namespace OpenBabel
      _atom_site_label_entity_id, // The chain entity number of the residue, e.g. 2
      _atom_site_label_asym_id, // The unique chain id
      _atom_site_label_seq_id, // The sequence number of the residue, within the chain, e.g. 12
+     _atom_site_auth_seq_id, // Author-assigned residue number
      _atom_site_type_symbol, // Atomic symbol, e.g. C
      _atom_site_occupancy,
      MAX_atom_site,
@@ -155,23 +156,29 @@ namespace OpenBabel
    {
    unsigned long ChainNum; // The number of the chain
    unsigned long ResNum;  // The number of the residue within the chain
+   string AuthResNum;     // Fallback if label_seq_id is missing
    CIFResidueID()
      {}
-   CIFResidueID(unsigned long c, unsigned long r)
-   :ChainNum(c), ResNum(r)
+   CIFResidueID(unsigned long c, unsigned long r, const string &a)
+   :ChainNum(c), ResNum(r), AuthResNum(a)
      {}
    CIFResidueID(const CIFResidueID & other)
-   :ChainNum(other.ChainNum), ResNum(other.ResNum)
+   :ChainNum(other.ChainNum), ResNum(other.ResNum), AuthResNum(other.AuthResNum)
      {}
    CIFResidueID & operator=(const CIFResidueID & other)
      {
      ChainNum = other.ChainNum;
      ResNum = other.ResNum;
+     AuthResNum = other.AuthResNum;
      return (* this);
      }
    bool operator< (const CIFResidueID & other) const
      {
-     return ( ChainNum < other.ChainNum ? true : ( other.ChainNum < ChainNum ? false : ResNum < other.ResNum ) );
+     if (ChainNum != other.ChainNum)
+       return ChainNum < other.ChainNum;
+     if (ResNum != other.ResNum)
+       return ResNum < other.ResNum;
+     return AuthResNum < other.AuthResNum;
      }
    };
  typedef map<CIFResidueID, int> CIFResidueMap;
@@ -193,6 +200,7 @@ namespace OpenBabel
    { "_atom_site_label_comp_id", CIFTagID::_atom_site_label_comp_id },
    { "_atom_site_label_entity_id", CIFTagID::_atom_site_label_entity_id },
    { "_atom_site_label_seq_id", CIFTagID::_atom_site_label_seq_id },
+   { "_atom_site_auth_seq_id", CIFTagID::_atom_site_auth_seq_id },
    { "_atom_site_label_asym_id", CIFTagID::_atom_site_label_asym_id },
    { "_cell_length_a", CIFTagID::_cell_length_a },
    { "_cell_length_b", CIFTagID::_cell_length_b },
@@ -623,7 +631,8 @@ namespace OpenBabel
            CIFResidueMap ResidueMap;
            unsigned long chain_num = 1, residue_num = 1;
            unsigned int nbc=0;
-           string residue_name, atom_label, atom_mol_label, tmpSymbol;
+           string residue_name, auth_residue_num, atom_label, atom_mol_label, tmpSymbol;
+           bool label_residue_num_missing = false;
            int atomicNum;
            OBPairData *label;
            while (token.type == CIFLexer::ValueToken) // Read in the Fields
@@ -632,6 +641,8 @@ namespace OpenBabel
                {
                atom  = pmol->NewAtom();
                x = y = z = 0.0;
+               auth_residue_num.clear();
+               label_residue_num_missing = false;
                }
              switch (columns[column_idx])
                {
@@ -781,6 +792,11 @@ namespace OpenBabel
                break;
              case CIFTagID::_atom_site_label_seq_id: // The sequence number of the residue, within the chain, e.g. 12
                residue_num = token.as_unsigned();
+               label_residue_num_missing = token.as_text == "." || token.as_text == "?";
+               break;
+             case CIFTagID::_atom_site_auth_seq_id:
+               if (token.as_text != "." && token.as_text != "?")
+                 auth_residue_num = token.as_text;
                break;
              case CIFTagID::_atom_site_occupancy: // The occupancy of the site.
                {
@@ -803,7 +819,9 @@ namespace OpenBabel
                if (use_residue == 2)
                  {
                  has_residue_information = true;
-                 CIFResidueID res_id(chain_num, residue_num);
+                 if (!label_residue_num_missing)
+                   auth_residue_num.clear();
+                 CIFResidueID res_id(chain_num, residue_num, auth_residue_num);
                  CIFResidueMap::const_iterator resx = ResidueMap.find(res_id);
                  OBResidue * res;
                  if (resx == ResidueMap.end())
@@ -811,7 +829,10 @@ namespace OpenBabel
                    ResidueMap[res_id] = pmol->NumResidues();
                    res  = pmol->NewResidue();
                    res->SetChainNum(chain_num);
-                   res->SetNum(residue_num);
+                   if (auth_residue_num.empty())
+                     res->SetNum(residue_num);
+                   else
+                     res->SetNum(auth_residue_num);
                    res->SetName(residue_name);
                    }
                  else
