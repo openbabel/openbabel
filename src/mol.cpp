@@ -972,12 +972,16 @@ namespace OpenBabel
 
   double OBMol::GetMolWt(bool implicitH)
   {
+    return static_cast<const OBMol&>(*this).GetMolWt(implicitH);
+  }
+
+  double OBMol::GetMolWt(bool implicitH) const
+  {
     double molwt=0.0;
-    OBAtom *atom;
-    vector<OBAtom*>::iterator i;
 
     double hmass = OBElements::GetMass(1);
-    for (atom = BeginAtom(i);atom;atom = NextAtom(i)) {
+    for (auto i = CBeginAtoms(); i != CEndAtoms(); ++i) {
+      const OBAtom* atom = *i;
       molwt += atom->GetAtomicMass();
       if (implicitH)
         molwt += atom->GetImplicitHCount() * hmass;

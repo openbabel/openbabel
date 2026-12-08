@@ -331,6 +331,7 @@ enum HydrogenType { AllHydrogen, PolarHydrogen, NonPolarHydrogen };
     double       GetEnergy() const { return _energy; }
     //! \return the standard molar mass given by IUPAC atomic masses (amu)
     double       GetMolWt(bool implicitH = true);
+    double       GetMolWt(bool implicitH = true) const;
     //! \return the mass given by isotopes (or most abundant isotope, if not specified)
     double	 GetExactMass(bool implicitH = true);
     //! \return the total charge on this molecule (i.e., 0 = neutral, +1, -1...)
