@@ -21,6 +21,8 @@ GNU General Public License for more details.
 #include <openbabel/atom.h>
 #include <openbabel/elements.h>
 #include <openbabel/generic.h>
+#include <openbabel/obfunctions.h>
+#include <openbabel/obiter.h>
 
 #include <openbabel/op.h>
 
@@ -1034,6 +1036,13 @@ namespace OpenBabel
        }
 
      pmol->EndModify();
+
+     if (!pConv->IsOption("b", OBConversion::INOPTIONS))
+       {
+       // Infer implicit hydrogens from the perceived bond orders, as in PDB.
+       FOR_ATOMS_OF_MOL(atom, *pmol)
+         OBAtomAssignTypicalImplicitHydrogens(&*atom);
+       }
      }
    if (has_residue_information)
      pmol->SetChainsPerceived();
