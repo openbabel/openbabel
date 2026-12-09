@@ -1121,8 +1121,8 @@ namespace OpenBabel
     string attr = "Formula";
     OBPairData *dp = (OBPairData *) GetData(attr);
 
-    if (dp != nullptr) // we already set the formula (or it was read from a file)
-      return dp->GetValue();
+    if (dp != nullptr && dp->GetOrigin() != perceived)
+      return dp->GetValue(); // supplied explicitly or read from a file
 
     obErrorLog.ThrowError(__FUNCTION__,
                           "Ran OpenBabel::SetFormula -- Hill order formula",
@@ -1130,11 +1130,14 @@ namespace OpenBabel
 
     string sformula = GetSpacedFormula(1, "");
 
-    dp = new OBPairData;
-    dp->SetAttribute(attr);
-    dp->SetValue( sformula );
-    dp->SetOrigin( perceived ); // internal generation
-    SetData(dp);
+    if (dp == nullptr)
+      {
+        dp = new OBPairData;
+        dp->SetAttribute(attr);
+        dp->SetOrigin(perceived);
+        SetData(dp);
+      }
+    dp->SetValue(sformula);
     return sformula;
   }
 

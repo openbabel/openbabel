@@ -26,6 +26,7 @@ GNU General Public License for more details.
 #include <fstream>
 #include <cstdlib>
 
+#include <openbabel/atom.h>
 #include <openbabel/mol.h>
 #include <openbabel/obconversion.h>
 #include <openbabel/obutil.h>
@@ -203,6 +204,21 @@ int formula(int argc, char* argv[])
              << " after hydrogen addition\n";
 
     }
+
+  mol.Clear();
+  OBAtom *atom = mol.NewAtom();
+  atom->SetAtomicNum(8);
+  atom->SetImplicitHCount(2);
+  const bool originalFormula = mol.GetFormula() == "H2O";
+  atom->SetAtomicNum(16);
+  const bool updatedFormula = mol.GetFormula() == "H2S";
+  cout << (originalFormula && updatedFormula ? "ok " : "not ok ")
+       << ++currentTest << " # molecular formula follows atom edits\n";
+
+  mol.SetFormula("H2S");
+  atom->SetAtomicNum(8);
+  cout << (mol.GetFormula() == "H2S" ? "ok " : "not ok ")
+       << ++currentTest << " # explicitly supplied molecular formula is preserved\n";
 
   // return number of tests run
   cout << "1.." << currentTest << endl;
