@@ -31,6 +31,7 @@ GNU General Public License for more details.
 #include <openbabel/atom.h>
 #include <openbabel/bond.h>
 #include <openbabel/obiter.h>
+#include <openbabel/obfunctions.h>
 #include <openbabel/elements.h>
 #include <openbabel/obmolecformat.h>
 #include <openbabel/stereo/stereo.h>
@@ -1737,23 +1738,29 @@ namespace OpenBabel
     return string(td);
   }
 
+  // Match the small-ring cis convention used by stereo perception and SMILES.
+  static bool HasImplicitCisStereo(OBBond* bond)
+  {
+    return bond && OBBondGetSmallestRingSize(bond, 8) != 0;
+  }
+
   void MDLFormat::GetUpDown(OBMol& mol, map<OBBond*, OBStereo::BondDirection> &updown,
                             set<OBBond*> &stereodbl)
   {
     // Create a set of unvisited CT stereos
     OBStereoFacade facade(&mol);
-    std::set<OBCisTransStereo*> cistrans;
-    FOR_BONDBFS_OF_MOL(b, mol) // Probably no real advantage in the BFS part
+    std::map<unsigned int, OBCisTransStereo*> cistrans;
+    FOR_BONDS_OF_MOL(b, mol)
     {
-      if (b->GetBondOrder() != 2 || !facade.HasCisTransStereo(b->GetId())) continue;
+      if (b->GetBondOrder() != 2 || !facade.HasCisTransStereo(b->GetId()) ||
+          HasImplicitCisStereo(&*b))
+        continue;
       OBCisTransStereo *ct = facade.GetCisTransStereo(b->GetId());
-      OBCisTransStereo::Config cfg = ct->GetConfig();
       if (ct->GetConfig().specified)
-        cistrans.insert(ct);
+        cistrans.emplace(b->GetIdx(), ct);
     }
 
     // Initialise two opposite configurations for up/downness
-    bool use_alt_config;
     vector<OBStereo::BondDirection> config(4), alt_config(4);
     config[0] = OBStereo::UpBond;   config[3] = config[0];
     config[1] = OBStereo::DownBond; config[2] = config[1];
@@ -1761,17 +1768,20 @@ namespace OpenBabel
     alt_config[1] = config[0]; alt_config[2] = alt_config[1];
 
     // Initialize the stack
-    std::vector<OBCisTransStereo *> stack;
+    std::vector<unsigned int> stack;
 
     // Keep looping until all CT stereos have been handled
     while (cistrans.size() > 0) {
-      stack.push_back( *(cistrans.begin()) );
+      stack.push_back(cistrans.begin()->first);
 
       // This loop uses the stack to handle a conjugated dbl bond system
       while (stack.size() > 0) {
-        OBCisTransStereo *ct = stack.back();
+        const auto next = cistrans.find(stack.back());
         stack.pop_back();
-        cistrans.erase(ct);
+        if (next == cistrans.end())
+          continue;
+        OBCisTransStereo *ct = next->second;
+        cistrans.erase(next);
         OBCisTransStereo::Config cfg = ct->GetConfig();
 
         // ****************** START OF HANDLING ONE DOUBLE BOND ******************************
@@ -1786,36 +1796,39 @@ namespace OpenBabel
         if (cfg.refs[3] != OBStereo::ImplicitRef) // Could be a hydrogen
           refbonds[3] = mol.GetBond(mol.GetAtomById(cfg.refs[3]), mol.GetAtomById(cfg.end));
 
-        // If any of the bonds have been previously set, now set them all
-        // in agreement
-        use_alt_config = false;
-        for (int i=0; i<4; ++i)
-          if (updown.find(refbonds[i]) != updown.end()) // We have already set this one (conjugated bond)
-            if (updown[refbonds[i]] != config[i])
-            {
-              use_alt_config = true;
-              break;
-            }
+        // Every already-assigned reference must agree with the same orientation.
+        bool normalMatches = true, alternateMatches = true;
+        for (int i = 0; i < 4; ++i) {
+          auto assigned = updown.find(refbonds[i]);
+          if (assigned != updown.end()) {
+            normalMatches = normalMatches && assigned->second == config[i];
+            alternateMatches = alternateMatches && assigned->second == alt_config[i];
+          }
+        }
 
-        // Set the configuration
-        OBBond* dbl_bond = mol.GetBond(mol.GetAtomById(cfg.begin), mol.GetAtomById(cfg.end));
-        stereodbl.insert(dbl_bond);
-        for(int i=0;i<4;i++)
-          if (refbonds[i] != nullptr)
-            updown[refbonds[i]] = use_alt_config ? alt_config[i] : config[i];
+        if (normalMatches || alternateMatches) {
+          OBBond* dbl_bond = mol.GetBond(mol.GetAtomById(cfg.begin), mol.GetAtomById(cfg.end));
+          stereodbl.insert(dbl_bond);
+          const auto& direction = normalMatches ? config : alt_config;
+          for (int i = 0; i < 4; ++i)
+            if (refbonds[i] != nullptr)
+              updown.emplace(refbonds[i], direction[i]);
+        } else {
+          obErrorLog.ThrowError(__FUNCTION__,
+            "Inconsistent cis/trans directions in a 0D MDL conjugated system.", obWarning);
+        }
         // ******************** END OF HANDLING ONE DOUBLE BOND ******************************
 
         // Find any conjugated CT stereos and put them on the stack
-        set<OBCisTransStereo*>::iterator ChiralSearch;
+        map<unsigned int, OBCisTransStereo*>::iterator ChiralSearch;
         for (ChiralSearch = cistrans.begin(); ChiralSearch != cistrans.end(); ChiralSearch++)
         {
           // Are any of the refs of cfg on stereo double bonds?
-          OBCisTransStereo::Config cscfg = (*ChiralSearch)->GetConfig();
+          OBCisTransStereo::Config cscfg = ChiralSearch->second->GetConfig();
           if (std::find(cfg.refs.begin(), cfg.refs.end(), cscfg.begin) != cfg.refs.end() ||
               std::find(cfg.refs.begin(), cfg.refs.end(), cscfg.end)   != cfg.refs.end())
           {
-            stack.push_back(*ChiralSearch);
-            //stack.insert(stack.begin(), *ChiralSearch);
+            stack.push_back(ChiralSearch->first);
           }
         }
 
@@ -2009,6 +2022,8 @@ namespace OpenBabel
       OBAtom *a2 = mol->GetAtomById(cfg.end);
 
       OBBond* dbl_bond = mol->GetBond(a1, a2);
+      if (HasImplicitCisStereo(dbl_bond))
+        continue;
 
       // Get the bonds of neighbors of atom1 and atom2
       OBBond *a1_b1 = nullptr, *a1_b2 = nullptr, *a2_b1 = nullptr, *a2_b2 = nullptr;
