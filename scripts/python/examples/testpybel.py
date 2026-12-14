@@ -314,6 +314,15 @@ class TestPybel(TestToolkit):
     Nfpbits = 32
     datakeys = ['NSC', 'Comment', 'OpenBabel Symmetry Classes', 'MOL Chiral Flag']
 
+    def test_readfile_path(self):
+        from pathlib import Path
+
+        path = Path(here) / "head.sdf"
+        for fmt in (None, "sdf"):
+            mols = list(self.toolkit.readfile(format=fmt, filename=path))
+            self.assertEqual([mol.title for mol in mols],
+                             [mol.title for mol in self.head])
+
     def testFP_FP3(self):
         "Checking the results from FP3"
         fps = [x.calcfp("FP3") for x in self.mols]

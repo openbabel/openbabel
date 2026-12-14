@@ -122,7 +122,7 @@ def readfile(format=None, filename=None, opt=None):
                 If omitted, format will be guessed from filename,
                 specially, compressed gzip type with hints '.tar.gz' or
                 '.tgz' or '.gz' will also be accepted.
-       filename
+       filename - a string or path-like object
 
     Optional parameters:
        opt    - a dictionary of format-specific options
@@ -152,6 +152,9 @@ def readfile(format=None, filename=None, opt=None):
     >>> print(atomtotal)
     43
     """
+    if hasattr(filename, '__fspath__'):
+        filename = os.fsdecode(filename)
+
     # To be compitable with testing work inside `python/examples/testpybel.py`,
     # "format" has to be checked first, ValueError should be raised, if it does
     # not work, whether it's defined by user-input or guessed from filename.
