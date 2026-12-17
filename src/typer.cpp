@@ -26,6 +26,7 @@ GNU General Public License for more details.
 #include <openbabel/oberror.h>
 #include <openbabel/typer.h>
 #include <openbabel/elements.h>
+#include <utility>
 
 // private data headers with default parameters
 #include "atomtyp.h"
@@ -71,7 +72,6 @@ namespace OpenBabel
   void OBAtomTyper::ParseLine(const char *buffer)
   {
     vector<string> vs;
-    OBSmartsPattern *sp;
 
     if (EQn(buffer,"INTHYB",6))
       {
@@ -82,13 +82,11 @@ namespace OpenBabel
             return;
           }
 
-        sp = new OBSmartsPattern;
+        std::unique_ptr<OBSmartsPattern> sp(new OBSmartsPattern);
         if (sp->Init(vs[1]))
-          _vinthyb.push_back(pair<OBSmartsPattern*,int> (sp,atoi((char*)vs[2].c_str())));
+          _vinthyb.emplace_back(std::move(sp), atoi(vs[2].c_str()));
         else
           {
-            delete sp;
-            sp = nullptr;
             obErrorLog.ThrowError(__FUNCTION__, " Could not parse INTHYB line in atom type table from atomtyp.txt", obInfo);
             return;
           }
@@ -101,36 +99,18 @@ namespace OpenBabel
             obErrorLog.ThrowError(__FUNCTION__, " Could not parse EXTTYP line in atom type table from atomtyp.txt", obInfo);
             return;
           }
-        sp = new OBSmartsPattern;
+        std::unique_ptr<OBSmartsPattern> sp(new OBSmartsPattern);
         if (sp->Init(vs[1]))
-          _vexttyp.push_back(pair<OBSmartsPattern*,string> (sp,vs[2]));
+          _vexttyp.emplace_back(std::move(sp), vs[2]);
         else
           {
-            delete sp;
-            sp = nullptr;
             obErrorLog.ThrowError(__FUNCTION__, " Could not parse EXTTYP line in atom type table from atomtyp.txt", obInfo);
             return;
           }
       }
   }
 
-  OBAtomTyper::~OBAtomTyper()
-  {
-    vector<pair<OBSmartsPattern*,int> >::iterator i;
-    for (i = _vinthyb.begin();i != _vinthyb.end();++i)
-      {
-        delete i->first;
-        i->first = nullptr;
-      }
-
-    vector<pair<OBSmartsPattern*,string> >::iterator j;
-    for (j = _vexttyp.begin();j != _vexttyp.end();++j)
-      {
-        delete j->first;
-        j->first = nullptr;
-      }
-
-  }
+  OBAtomTyper::~OBAtomTyper() = default;
 
   void OBAtomTyper::AssignTypes(OBMol &mol)
   {
@@ -143,14 +123,13 @@ namespace OpenBabel
     mol.SetAtomTypesPerceived();
 
     vector<vector<int> >::iterator j;
-    vector<pair<OBSmartsPattern*,string> >::iterator i;
 
-    for (i = _vexttyp.begin(); i != _vexttyp.end(); ++i) {
+    for (const auto& rule : _vexttyp) {
       std::vector<std::vector<int> > mlist;
-      if (i->first->Match(mol, mlist))
+      if (rule.first->Match(mol, mlist))
       {
         for (j = mlist.begin(); j != mlist.end(); ++j)
-          mol.GetAtom((*j)[0])->SetType(i->second);
+          mol.GetAtom((*j)[0])->SetType(rule.second);
       }
     }
 
@@ -194,14 +173,13 @@ namespace OpenBabel
       atom->SetHyb(0);
 
     vector<vector<int> >::iterator j;
-    vector<pair<OBSmartsPattern*,int> >::iterator i;
 
-    for (i = _vinthyb.begin(); i != _vinthyb.end(); ++i) {
+    for (const auto& rule : _vinthyb) {
       std::vector<std::vector<int> > mlist;
-      if (i->first->Match(mol, mlist))
+      if (rule.first->Match(mol, mlist))
       {
         for (j = mlist.begin(); j != mlist.end(); ++j)
-          mol.GetAtom((*j)[0])->SetHyb(i->second);
+          mol.GetAtom((*j)[0])->SetHyb(rule.second);
       }
     }
 

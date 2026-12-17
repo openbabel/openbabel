@@ -23,6 +23,7 @@ GNU General Public License for more details.
 #include <openbabel/babelconfig.h>
 #include <openbabel/mol.h>  //needed for THREAD_LOCAL definition
 
+#include <memory>
 #include <vector>
 #include <string>
 
@@ -38,8 +39,8 @@ namespace OpenBabel
 // class introduction in typer.cpp
 class OBAPI OBAtomTyper : public OBGlobalDataBase
 {
-  std::vector<std::pair<OBSmartsPattern*,int> >            _vinthyb; //!< internal hybridization rules
-  std::vector<std::pair<OBSmartsPattern*,std::string> >    _vexttyp; //!< external atom type rules
+  std::vector<std::pair<std::unique_ptr<OBSmartsPattern>, int>> _vinthyb; //!< internal hybridization rules
+  std::vector<std::pair<std::unique_ptr<OBSmartsPattern>, std::string>> _vexttyp; //!< external atom type rules
 
 public:
     OBAtomTyper();
