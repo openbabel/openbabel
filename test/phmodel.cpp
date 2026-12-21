@@ -22,6 +22,7 @@ GNU General Public License for more details.
 #endif
 
 #include <openbabel/mol.h>
+#include <openbabel/atom.h>
 #include <openbabel/obconversion.h>
 #include <openbabel/forcefield.h>
 #include <openbabel/phmodel.h>
@@ -56,6 +57,21 @@ int phmodel(int argc, char* argv[])
   conv.SetOutFormat("smi");
 
   unsigned int test = 0;
+
+  // A rejected rule must leave the preceding seed charge usable.
+  {
+    OBPhModel model;
+    model.Init();
+    model.ParseLine("SEEDCHARGE [#6] 0.25");
+    model.ParseLine("SEEDCHARGE [#6] 0.5 0.5");
+    OBMol carbon;
+    carbon.NewAtom()->SetAtomicNum(6);
+    model.AssignSeedPartialCharge(carbon);
+    if (carbon.GetAtom(1)->GetPartialCharge() == 0.25)
+      cout << "ok " << ++test << "\n";
+    else
+      cout << "not ok " << ++test << "\n";
+  }
 
   // amine acid COOH pKa = 4.0 (carboxylic acid entry in phmodel.txt)
   // amino acid NH3+ pKa = 10.0 (amine entry in phmodel.txt)

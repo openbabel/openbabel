@@ -28,6 +28,8 @@ GNU General Public License for more details.
 #include <openbabel/obfunctions.h>
 
 #include <cstdlib>
+#include <memory>
+#include <utility>
 
 // private data header with default parameters
 #include "phmodeldata.h"
@@ -68,7 +70,6 @@ namespace OpenBabel
   void OBPhModel::ParseLine(const char *buffer)
   {
     vector<string> vs;
-    OBSmartsPattern *sp;
 
     if (buffer[0] == '#')
       return;
@@ -82,16 +83,15 @@ namespace OpenBabel
             return;
           }
 
-        OBChemTsfm *tsfm = new OBChemTsfm;
+        std::unique_ptr<OBChemTsfm> tsfm(new OBChemTsfm);
         if (!tsfm->Init(vs[1],vs[3]))
           {
-            delete tsfm;
-            tsfm = nullptr;
             obErrorLog.ThrowError(__FUNCTION__, " Could not parse line in phmodel table from phmodel.txt", obInfo);
             return;
           }
 
-        _vtsfm.push_back(tsfm);
+        _vtsfm.push_back(tsfm.get());
+        tsfm.release();
         _vpKa.push_back(atof(vs[4].c_str()));
       }
     else if (EQn(buffer,"SEEDCHARGE",10))
@@ -103,11 +103,9 @@ namespace OpenBabel
             return;
           }
 
-        sp = new OBSmartsPattern;
+        std::unique_ptr<OBSmartsPattern> sp(new OBSmartsPattern);
         if (!sp->Init(vs[1]) || (vs.size()-2) != sp->NumAtoms())
           {
-            delete sp;
-            sp = nullptr;
             obErrorLog.ThrowError(__FUNCTION__, " Could not parse line in phmodel table from phmodel.txt", obInfo);
             return;
           }
@@ -117,7 +115,8 @@ namespace OpenBabel
         for (i = vs.begin()+2;i != vs.end();++i)
           vf.push_back(atof((char*)i->c_str()));
 
-        _vschrg.push_back(pair<OBSmartsPattern*,vector<double> > (sp,vf));
+        _vschrg.emplace_back(sp.get(), std::move(vf));
+        sp.release();
       }
   }
 
