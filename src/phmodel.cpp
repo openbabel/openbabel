@@ -91,8 +91,13 @@ namespace OpenBabel
           }
 
         _vtsfm.push_back(tsfm.get());
+        try {
+          _vpKa.push_back(atof(vs[4].c_str()));
+        } catch (...) {
+          _vtsfm.pop_back();
+          throw;
+        }
         tsfm.release();
-        _vpKa.push_back(atof(vs[4].c_str()));
       }
     else if (EQn(buffer,"SEEDCHARGE",10))
       {
