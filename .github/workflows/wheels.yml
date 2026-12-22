@@ -15,8 +15,8 @@ on:
         default: ''
 
 env:
-  # Build CPython 3.10 - 3.14, skip 32-bit and musllinux variants
-  CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-* cp314-*"
+  # Build CPython 3.10 - 3.15, skip 32-bit and musllinux variants
+  CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*"
   CIBW_SKIP: "*-manylinux_i686 *-win32 *-musllinux*"
   CIBW_BUILD_VERBOSITY: 1
 
@@ -68,7 +68,7 @@ jobs:
           - os: macos-intel
             runs-on: macos-15-intel
           - os: macos-arm
-            runs-on: macos-14
+            runs-on: macos-15
           - os: windows-intel
             runs-on: windows-latest
 
@@ -80,7 +80,7 @@ jobs:
       - uses: lukka/get-cmake@latest
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@8d2b08b68458a16aeb24b64e68a09ab1c8e82084 # v3.4.1
+        uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
 
       - name: Uploading wheels
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
