@@ -99,7 +99,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/rdkit"
           source "$RUNNER_TEMP/rdkit/bin/activate"
           python -m pip install --only-binary=:all: wheelhouse/*-cp314-cp314-*.whl rdkit==2026.9.3
-          python -I -c "from openbabel import pybel; from rdkit import Chem"
+          python -I -c "from openbabel import pybel; from rdkit import Chem; from rdkit.Chem.MolStandardize import rdMolStandardize"
           python -I -c "from rdkit import Chem; from openbabel import pybel; from rdkit.Chem.MolStandardize import rdMolStandardize"
 
   build_sdist:
