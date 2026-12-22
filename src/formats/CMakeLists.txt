@@ -118,3 +118,18 @@ endforeach(format)
 endif()
 endif(MSVC)
 endif(NOT MINIMAL_BUILD)
+
+# Format plugins are loaded globally. Keep libstdc++ implementation symbols
+# such as the regex scanner private to avoid crossing string ABIs.
+if(BUILD_BY_PIP AND BUILD_SHARED AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(format_map "${CMAKE_CURRENT_SOURCE_DIR}/format-plugins.map")
+  get_property(format_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(target IN LISTS format_targets)
+    get_target_property(kind ${target} TYPE)
+    if(kind STREQUAL "MODULE_LIBRARY")
+      set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS
+                   " -Wl,--version-script=\"${format_map}\"")
+      set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${format_map}")
+    endif()
+  endforeach()
+endif()

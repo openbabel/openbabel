@@ -88,6 +88,20 @@ jobs:
           name: cibw-wheels-${{ matrix.os }}-${{ strategy.job-index }}
           path: ./wheelhouse/*.whl
 
+      # Check the repaired wheel on the host, where RDKit's manylinux wheels can run.
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        if: matrix.os == 'linux-intel'
+        with:
+          python-version: '3.14'
+      - name: Check the Linux wheel with RDKit
+        if: matrix.os == 'linux-intel'
+        run: |
+          python -m venv "$RUNNER_TEMP/rdkit"
+          source "$RUNNER_TEMP/rdkit/bin/activate"
+          python -m pip install --only-binary=:all: wheelhouse/*-cp314-cp314-*.whl rdkit==2026.9.3
+          python -I -c "from openbabel import pybel; from rdkit import Chem"
+          python -I -c "from rdkit import Chem; from openbabel import pybel; from rdkit.Chem.MolStandardize import rdMolStandardize"
+
   build_sdist:
     name: Build source distribution
     needs: [determine_version]
