@@ -50,6 +50,7 @@ cmake.version = ">=3.12"
 sdist.include = [
     "scripts/openbabel-python.i",
     "scripts/stereo.i",
+    "external/tree/README.rst",
     "external/tree/src/tree.hh",
     "external/tree/src/tree_util.hh",
 ]
