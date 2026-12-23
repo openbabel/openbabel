@@ -1,0 +1,13 @@
+begin format lpmd
+color rgb
+end
+begin system
+cell 10.0 10.0 10.0 90.0 90.0 90.0
+atoms 3
+end
+begin configuration
+ 8 0.0 0.0 0.2251
+ 1 0.0 1.789 -0.9002
+ 1 0.0 -1.789 -0.9002
+end
+
