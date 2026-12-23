@@ -1,0 +1,12 @@
+data_fuzz
+loop_
+_atom_site.group_PDB
+_atom_site.type_symbol
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+ATOM N 0.000 0.000 0.000
+ATOM C 1.430 0.000 0.000
+ATOM O 1.900 0.900 0.000
+#
+

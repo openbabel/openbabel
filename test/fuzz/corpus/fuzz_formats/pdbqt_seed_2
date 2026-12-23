@@ -1,0 +1,9 @@
+REMARK seed for pdbqt reader
+ROOT
+ATOM      1  N   LIG A   1       0.000   0.000   0.000  1.00  0.00     0.000 N
+ENDROOT
+BRANCH       1       2
+ATOM      2  C   LIG A   1       1.430   0.000   0.000  1.00  0.00     0.000 C
+ENDBRANCH       1       2
+TORSDOF 1
+

@@ -1,0 +1,8 @@
+opti conj
+cell
+ 1.0 10.0 10.0 10.0 90.0 90.0 90.0
+species
+Si core 28.085
+C core 12.011
+end
+
