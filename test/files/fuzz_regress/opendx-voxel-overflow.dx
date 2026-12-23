@@ -1,0 +1,13 @@
+object 1 class gridpositions counts 100000 100000 100000
+origin 0 0 0
+delta 1 0 0
+delta 0 1 0
+delta 0 0 1
+object 2 class gridconnections counts 100000 100000 100000
+object 3 class array type double rank 0 items 8 data follows
+0 0 0 0 0 0 0 0
+attribute "dep" string "positions"
+object "regular positions regular connections" class field
+component "positions" value 1
+component "connections" value 2
+component "data" value 3

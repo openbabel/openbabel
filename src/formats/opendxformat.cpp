@@ -28,6 +28,7 @@ GNU General Public License for more details.
 
 #include <openbabel/griddata.h>
 #include <cstdlib>
+#include <cstdint>
 
 using namespace std;
 
@@ -171,12 +172,30 @@ bool OBOpenDXCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
     OBGridData *gd = new OBGridData;
     gd->SetAttribute("OpenDX");
 
+    // Validate the declared grid dimensions before using their product:
+    // unchecked counts overflow int in the multiplication below, and a
+    // negative product converts to a huge size_t in reserve(), throwing
+    // out of the parser. The cap matches the atom-count limits used by
+    // other format readers and bounds the grid allocation that follows
+    // in OBFloatGrid::SetNumberOfPoints().
+    const std::int64_t totalPoints =
+      static_cast<std::int64_t>(voxels[0]) * voxels[1] * voxels[2];
+    if (voxels[0] <= 0 || voxels[1] <= 0 || voxels[2] <= 0 ||
+        totalPoints > 100000000)
+    {
+      obErrorLog.ThrowError(__FUNCTION__,
+                            "Problem reading the OpenDX grid file: grid dimensions out of range.",
+                            obWarning);
+      delete gd;
+      pmol->EndModify();
+      return false;
+    }
+
     // get all values as one vector<double>
     char *endptr;
     vector<double> values;
-    int n = voxels[0]*voxels[1]*voxels[2];
     int line = 0;
-    values.reserve(n);
+    values.reserve(static_cast<size_t>(totalPoints));
     while (ifs.getline(buffer, BUFF_SIZE))
     {
       ++line;
@@ -303,7 +322,8 @@ bool OBOpenDXCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
     ofs << buffer << "\n";
 
     // data line 7: total # of points
-    snprintf(buffer, BUFF_SIZE, "object 3 class array type double rank 0 items %5d data follows", nx*ny*nz);
+    snprintf(buffer, BUFF_SIZE, "object 3 class array type double rank 0 items %5lld data follows",
+             static_cast<long long>(nx) * ny * nz);
     ofs << buffer << "\n";
 
     // The cube(s)

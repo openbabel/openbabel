@@ -126,7 +126,14 @@ namespace OpenBabel
     _xdim = nx;
     _ydim = ny;
     _zdim = nz;
-    _values.resize(nx*ny*nz);
+    // Compute the size in size_t: nx*ny*nz in int overflows for large
+    // (e.g. file-declared) dimensions, and a negative dimension would
+    // convert to a huge resize request.
+    if (nx <= 0 || ny <= 0 || nz <= 0)
+      _values.clear();
+    else
+      _values.resize(static_cast<size_t>(nx) * static_cast<size_t>(ny) *
+                     static_cast<size_t>(nz));
   }
 
   void OBFloatGrid::SetXAxis(vector3 v)
