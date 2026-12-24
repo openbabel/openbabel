@@ -23,6 +23,7 @@ GNU General Public License for more details.
 ***********************************************************************/
 
 #include <sstream>
+#include <cerrno>
 #include <cstdlib>
 #include <limits>
 
@@ -161,7 +162,23 @@ bool OBGaussianCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
       return false;
     }
     char *endptr;
-    nAtoms = strtol(static_cast<const char*>(vs.at(0).c_str()), &endptr, 10);
+    // errno/ERANGE: on platforms where long and int have the same range,
+    // strtol saturates at LONG_MAX for out-of-range input, which the
+    // range check below would otherwise accept as a valid count.
+    errno = 0;
+    long parsedCount = strtol(static_cast<const char*>(vs.at(0).c_str()), &endptr, 10);
+    // Reject counts whose magnitude cannot be represented as a positive
+    // int: negating INT_MIN below is signed overflow, and narrowing a
+    // wider strtol result to int is implementation-defined.
+    if (errno == ERANGE ||
+        parsedCount < -static_cast<long>(std::numeric_limits<int>::max()) ||
+        parsedCount > static_cast<long>(std::numeric_limits<int>::max()))
+    {
+      obErrorLog.ThrowError(__FUNCTION__,
+                            "Problem reading the Gaussian cube file: atom count out of range.", obWarning);
+      return false;
+    }
+    nAtoms = static_cast<int>(parsedCount);
     if (endptr == static_cast<const char*>(vs.at(0).c_str()))
     {
       errorMsg << "Problems reading the Gaussian cube file: "
@@ -242,7 +259,17 @@ bool OBGaussianCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
         obErrorLog.ThrowError(__FUNCTION__, errorMsg.str(), obWarning);
         return false;
       }
-      voxels[i] = strtol(static_cast<const char*>(vs.at(0).c_str()), &endptr, 10);
+      errno = 0;
+      parsedCount = strtol(static_cast<const char*>(vs.at(0).c_str()), &endptr, 10);
+      if (errno == ERANGE ||
+          parsedCount < -static_cast<long>(std::numeric_limits<int>::max()) ||
+          parsedCount > static_cast<long>(std::numeric_limits<int>::max()))
+      {
+        obErrorLog.ThrowError(__FUNCTION__,
+                              "Problem reading the Gaussian cube file: voxel count out of range.", obWarning);
+        return false;
+      }
+      voxels[i] = static_cast<int>(parsedCount);
       if (endptr == static_cast<const char*>(vs.at(0).c_str()))
       {
         errorMsg << "Problems reading the Gaussian cube file: "
@@ -326,7 +353,18 @@ bool OBGaussianCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
       // Only contains atoms - no bonds
       OBAtom *atom = pmol->NewAtom();
 
-      int atomicNum = strtol(static_cast<const char*>(vs.at(0).c_str()), &endptr, 10);
+      errno = 0;
+      long parsedAtomicNum = strtol(static_cast<const char*>(vs.at(0).c_str()), &endptr, 10);
+      if (errno == ERANGE ||
+          parsedAtomicNum < std::numeric_limits<int>::min() ||
+          parsedAtomicNum > std::numeric_limits<int>::max())
+      {
+        obErrorLog.ThrowError(__FUNCTION__,
+                              "Problem reading the Gaussian cube file: atomic number out of range.", obWarning);
+        pmol->EndModify();
+        return false;
+      }
+      int atomicNum = static_cast<int>(parsedAtomicNum);
       if (endptr == static_cast<const char*>(vs.at(0).c_str()))
       {
         errorMsg << "Problems reading the Gaussian cube file: "
@@ -397,7 +435,19 @@ bool OBGaussianCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
 
       tokenize(vs, buffer);
       if (vs.size() < 1) return false; // timvdm 18/06/2008
-      nCubes = strtol(static_cast<const char*>(vs.at(0).c_str()), &endptr, 10);
+      errno = 0;
+      parsedCount = strtol(static_cast<const char*>(vs.at(0).c_str()), &endptr, 10);
+      // Validate before reserve(): a negative count converted to size_t
+      // would request an impossible allocation and throw out of the parser.
+      if (errno == ERANGE || parsedCount <= 0 ||
+          parsedCount > static_cast<long>(std::numeric_limits<int>::max()))
+      {
+        obErrorLog.ThrowError(__FUNCTION__,
+                              "Problem reading the Gaussian cube file: cube count out of range.", obWarning);
+        pmol->EndModify();
+        return false;
+      }
+      nCubes = static_cast<int>(parsedCount);
       if (endptr == static_cast<const char*>(vs.at(0).c_str()))
       {
         errorMsg << "Problems reading the Gaussian cube file: "
@@ -409,10 +459,24 @@ bool OBGaussianCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
         return false;
       }
 
-      vgd.reserve(nCubes);
+      // Cap the eager reservation: nCubes is untrusted, and reserving
+      // e.g. INT_MAX pointers up front throws/exhausts memory before any
+      // cube data is read. The vector grows as titles are actually read.
+      vgd.reserve(nCubes < 1024 ? static_cast<size_t>(nCubes) : 1024);
       for (unsigned int i = 1; i < vs.size(); ++i)
       {
-        int cubeNumber = strtol(static_cast<const char*>(vs.at(i).c_str()), &endptr, 10);
+        errno = 0;
+        long parsedCubeNumber = strtol(static_cast<const char*>(vs.at(i).c_str()), &endptr, 10);
+        if (errno == ERANGE ||
+            parsedCubeNumber < std::numeric_limits<int>::min() ||
+            parsedCubeNumber > std::numeric_limits<int>::max())
+        {
+          obErrorLog.ThrowError(__FUNCTION__,
+                                "Problem reading the Gaussian cube file: cube number out of range.", obWarning);
+          pmol->EndModify();
+          return false;
+        }
+        int cubeNumber = static_cast<int>(parsedCubeNumber);
         if (endptr == static_cast<const char*>(vs.at(i).c_str()))
         {
           errorMsg << "Problems reading the Gaussian cube file: "
@@ -430,7 +494,7 @@ bool OBGaussianCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
         vgd.at(vgd.size()-1)->SetAttribute(cubeTitle.str().c_str());
       }
       // Now if we have lots of cubes we need to read in more line(s)
-      while (vgd.size() < nCubes)
+      while (vgd.size() < static_cast<size_t>(nCubes))
       {
         ++line;
         if (!ifs.getline(buffer, BUFF_SIZE))
@@ -502,7 +566,7 @@ bool OBGaussianCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
     }
     // Only pre-reserve a sane amount; the read loop below stops when the file
     // runs out of data, so an inflated header cannot force a huge allocation.
-    const unsigned long long reserveCap = 1ULL << 27; // ~134M doubles (~1 GB)
+    const unsigned long long reserveCap = 1ULL << 20; // ~1M doubles (~8 MB)
     values.reserve(static_cast<size_t>(total < reserveCap ? total : reserveCap));
     while (values.size() < total)
     {
@@ -530,7 +594,7 @@ bool OBGaussianCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
         return false;
       }
 
-      for (unsigned int l = 0; l < vs.size(); ++l)
+      for (unsigned int l = 0; l < vs.size() && values.size() < total; ++l)
       {
         values.push_back(strtod(static_cast<const char*>(vs.at(l).c_str()), &endptr));
       }
@@ -541,7 +605,7 @@ bool OBGaussianCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
     vvd.resize(nCubes);
     for (unsigned int i = 0; i < values.size(); )
     {
-      for (int j = 0; j < nCubes; ++j, ++i) // foreach cube
+      for (int j = 0; j < nCubes && i < values.size(); ++j, ++i) // foreach cube
       {
         vvd[j].push_back(values[i]);
       }

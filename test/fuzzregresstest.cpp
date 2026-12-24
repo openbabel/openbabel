@@ -709,6 +709,24 @@ void caseBgfAtom1Conect()
                                    "bgf-atom1-conect.bgf", 2, 1));
 }
 
+// Gaussian cube header counts: INT_MIN atom count overflowed when negated,
+// and a negative cube count reached vector::reserve() as a huge size_t.
+void caseCubeCountOverflow()
+{
+  OB_ASSERT(RunReproExpectReject("cube-intmin-atoms", "cube",
+                                 "cube-intmin-atoms.cube"));
+  OB_ASSERT(RunReproExpectReject("cube-negative-ncubes", "cube",
+                                 "cube-negative-ncubes.cube"));
+  // Atom count beyond long range (strtol ERANGE saturation must not be
+  // accepted as LONG_MAX/INT_MAX).
+  OB_ASSERT(RunReproExpectReject("cube-huge-atoms", "cube",
+                                 "cube-huge-atoms.cube"));
+  // INT_MAX cube count must not be reserved up front; the read then
+  // fails cleanly when the cube titles run out.
+  OB_ASSERT(RunReproExpectReject("cube-huge-ncubes", "cube",
+                                 "cube-huge-ncubes.cube"));
+}
+
 int fuzzregresstest(int argc, char *argv[])
 {
   int defaultchoice = 1;
@@ -862,6 +880,9 @@ int fuzzregresstest(int argc, char *argv[])
     break;
   case 49:
     caseBgfAtom1Conect();
+    break;
+  case 50:
+    caseCubeCountOverflow();
     break;
   default:
     cout << "Test number " << choice << " does not exist!\n";
