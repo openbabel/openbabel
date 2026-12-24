@@ -27,7 +27,9 @@ GNU General Public License for more details.
 #include <openbabel/elements.h>
 
 #include <openbabel/griddata.h>
+#include <cerrno>
 #include <cstdlib>
+#include <limits>
 #include <cstdint>
 
 using namespace std;
@@ -122,9 +124,19 @@ bool OBOpenDXCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
     if (!EQn(buffer, "object", 6) || vs.size() != 8)
       return false;
     else {
-      voxels[0] = atoi(vs[5].c_str());
-      voxels[1] = atoi(vs[6].c_str());
-      voxels[2] = atoi(vs[7].c_str());
+      // strtol, not atoi: atoi overflow on an out-of-range token is
+      // undefined behavior. Out-of-range counts become 0 and are
+      // rejected by the dimension check below.
+      for (int i = 0; i < 3; ++i) {
+        char *endptr = nullptr;
+        errno = 0;
+        long parsed = strtol(vs[5 + i].c_str(), &endptr, 10);
+        voxels[i] = (errno == ERANGE || endptr == vs[5 + i].c_str() ||
+                     parsed < std::numeric_limits<int>::min() ||
+                     parsed > std::numeric_limits<int>::max())
+                      ? 0
+                      : static_cast<int>(parsed);
+      }
     }
 
     double x, y, z;
@@ -178,10 +190,17 @@ bool OBOpenDXCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
     // out of the parser. The cap matches the atom-count limits used by
     // other format readers and bounds the grid allocation that follows
     // in OBFloatGrid::SetNumberOfPoints().
+    // Check before multiplying: the int64 product of three int-sized
+    // dimensions can itself overflow. Division form keeps every
+    // intermediate in range; once it passes, the product is <= cap.
+    const std::int64_t maxPoints = 100000000;
+    const bool dimsOk =
+      voxels[0] > 0 && voxels[1] > 0 && voxels[2] > 0 &&
+      voxels[0] <= maxPoints / voxels[1] / voxels[2];
     const std::int64_t totalPoints =
-      static_cast<std::int64_t>(voxels[0]) * voxels[1] * voxels[2];
-    if (voxels[0] <= 0 || voxels[1] <= 0 || voxels[2] <= 0 ||
-        totalPoints > 100000000)
+      dimsOk ? static_cast<std::int64_t>(voxels[0]) * voxels[1] * voxels[2]
+             : 0;
+    if (!dimsOk)
     {
       obErrorLog.ThrowError(__FUNCTION__,
                             "Problem reading the OpenDX grid file: grid dimensions out of range.",
@@ -195,7 +214,11 @@ bool OBOpenDXCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
     char *endptr;
     vector<double> values;
     int line = 0;
-    values.reserve(static_cast<size_t>(totalPoints));
+    // Cap the eager reservation: a near-cap header with little or no
+    // data must not allocate the full grid up front. The vector grows
+    // as values are actually read.
+    values.reserve(static_cast<size_t>(
+      totalPoints < (1 << 20) ? totalPoints : (1 << 20)));
     while (ifs.getline(buffer, BUFF_SIZE))
     {
       ++line;
@@ -210,13 +233,37 @@ bool OBOpenDXCubeFormat::ReadMolecule( OBBase* pOb, OBConversion* pConv )
                  << ", there does not appear to be any data in it.\n"
                  << buffer << "\n";
         obErrorLog.ThrowError(__FUNCTION__, errorMsg.str(), obError);
+        delete gd;
+        pmol->EndModify();
         return false;
       }
 
       for (unsigned int l = 0; l < vs.size(); ++l)
       {
+        if (values.size() >= static_cast<size_t>(totalPoints))
+        {
+          obErrorLog.ThrowError(__FUNCTION__,
+                                "Problem reading the OpenDX grid file: more data values than declared grid points.",
+                                obWarning);
+          delete gd;
+          pmol->EndModify();
+          return false;
+        }
         values.push_back(strtod(static_cast<const char*>(vs[l].c_str()), &endptr));
       }
+    }
+
+    // SetValues() replaces the dimension-sized storage, so a short data
+    // section would leave later grid accesses out of bounds. Require
+    // exactly the declared number of values.
+    if (values.size() != static_cast<size_t>(totalPoints))
+    {
+      obErrorLog.ThrowError(__FUNCTION__,
+                            "Problem reading the OpenDX grid file: fewer data values than declared grid points.",
+                            obWarning);
+      delete gd;
+      pmol->EndModify();
+      return false;
     }
 
     gd->SetNumberOfPoints(voxels[0], voxels[1], voxels[2]);

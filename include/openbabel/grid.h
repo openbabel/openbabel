@@ -28,6 +28,7 @@ GNU General Public License for more details.
 // Necessary evil for 2.x series -- should use OBMol* below
 #include <openbabel/mol.h>
 
+#include <cstddef>
 #include <iosfwd>
 #include <algorithm>
 #include <vector>
@@ -246,10 +247,17 @@ namespace OpenBabel
     //! \return Value at the point in the grid specified by i, j and k.
     double GetValue(int i, int j, int k)
     {
-      if (i*_ydim*_zdim + j*_zdim + k > _xdim*_ydim*_zdim)
+      // size_t index arithmetic: the int product overflows for grids
+      // with more than INT_MAX points, and negative indices were
+      // unchecked.
+      if (i < 0 || j < 0 || k < 0 || i >= _xdim || j >= _ydim ||
+          k >= _zdim)
         return 0.0;
-      else
-        return _values[i*_ydim*_zdim + j*_zdim + k];
+      const std::size_t idx = (static_cast<std::size_t>(i) * _ydim + j) *
+                                _zdim + k;
+      if (idx >= _values.size())
+        return 0.0;
+      return _values[idx];
     }
 
     //! \deprecated Will be removed.
@@ -264,10 +272,15 @@ namespace OpenBabel
     //! Set the value at the grid point specified by i, j and k to val.
     bool SetValue(int i, int j, int k, double val)
     {
-      if (i*_ydim*_zdim + j*_zdim + k > _xdim*_ydim*_zdim)
+      if (i < 0 || j < 0 || k < 0 || i >= _xdim || j >= _ydim ||
+          k >= _zdim)
+        return false;
+      const std::size_t idx = (static_cast<std::size_t>(i) * _ydim + j) *
+                                _zdim + k;
+      if (idx >= _values.size())
         return false;
 
-      _values[i*_ydim*_zdim + j*_zdim + k] = val;
+      _values[idx] = val;
       return true;
     }
 

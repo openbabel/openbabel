@@ -714,10 +714,14 @@ void caseBgfAtom1Conect()
 // converts to a huge size_t allocation request.
 void caseOpenDxVoxelOverflow()
 {
-  OB_ASSERT(RunRepro("opendx-voxel-overflow", "dx",
-                     "opendx-voxel-overflow.dx"));
-  OB_ASSERT(RunRepro("opendx-negative-voxels", "dx",
-                     "opendx-negative-voxels.dx"));
+  OB_ASSERT(RunReproExpectReject("opendx-voxel-overflow", "dx",
+                                 "opendx-voxel-overflow.dx"));
+  OB_ASSERT(RunReproExpectReject("opendx-negative-voxels", "dx",
+                                 "opendx-negative-voxels.dx"));
+  // Data section shorter than the declared dimensions: accepting it
+  // would leave grid storage smaller than the dimensions claim.
+  OB_ASSERT(RunReproExpectReject("opendx-short-data", "dx",
+                                 "opendx-short-data.dx"));
 }
 
 int fuzzregresstest(int argc, char *argv[])
