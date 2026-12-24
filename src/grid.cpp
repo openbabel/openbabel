@@ -19,6 +19,8 @@ GNU General Public License for more details.
 ***********************************************************************/
 #include <openbabel/babelconfig.h>
 
+#include <limits>
+
 #include <openbabel/mol.h>
 #include <openbabel/atom.h>
 #include <openbabel/grid.h>
@@ -123,10 +125,25 @@ namespace OpenBabel
 
   void OBFloatGrid::SetNumberOfPoints(int nx, int ny, int nz)
   {
+    // Reject non-positive dimensions and grids whose point count cannot
+    // be represented by the int-based grid API (GetNumberOfPoints(),
+    // GetValue()/SetValue() indices): retaining invalid dimensions with
+    // cleared storage lets later accesses index an empty vector, and
+    // resizing to an unchecked size_t product (e.g. a T41 header
+    // declaring 65536x65536x1) requests a multi-gigabyte allocation
+    // from a tiny input. Division form avoids overflow in the check.
+    if (nx <= 0 || ny <= 0 || nz <= 0 ||
+        nx > std::numeric_limits<int>::max() / ny / nz)
+    {
+      _xdim = _ydim = _zdim = 0;
+      _values.clear();
+      return;
+    }
     _xdim = nx;
     _ydim = ny;
     _zdim = nz;
-    _values.resize(nx*ny*nz);
+    _values.resize(static_cast<size_t>(nx) * static_cast<size_t>(ny) *
+                   static_cast<size_t>(nz));
   }
 
   void OBFloatGrid::SetXAxis(vector3 v)

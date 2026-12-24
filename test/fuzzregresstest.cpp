@@ -709,6 +709,21 @@ void caseBgfAtom1Conect()
                                    "bgf-atom1-conect.bgf", 2, 1));
 }
 
+// OpenDX declared grid dimensions were multiplied in int and passed to
+// reserve() unchecked: 100000^3 signed-overflows, and a negative count
+// converts to a huge size_t allocation request.
+void caseOpenDxVoxelOverflow()
+{
+  OB_ASSERT(RunReproExpectReject("opendx-voxel-overflow", "dx",
+                                 "opendx-voxel-overflow.dx"));
+  OB_ASSERT(RunReproExpectReject("opendx-negative-voxels", "dx",
+                                 "opendx-negative-voxels.dx"));
+  // Data section shorter than the declared dimensions: accepting it
+  // would leave grid storage smaller than the dimensions claim.
+  OB_ASSERT(RunReproExpectReject("opendx-short-data", "dx",
+                                 "opendx-short-data.dx"));
+}
+
 int fuzzregresstest(int argc, char *argv[])
 {
   int defaultchoice = 1;
@@ -862,6 +877,9 @@ int fuzzregresstest(int argc, char *argv[])
     break;
   case 49:
     caseBgfAtom1Conect();
+    break;
+  case 51:
+    caseOpenDxVoxelOverflow();
     break;
   default:
     cout << "Test number " << choice << " does not exist!\n";

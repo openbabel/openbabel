@@ -149,7 +149,16 @@ namespace OpenBabel {
 
   int OBGridData::GetNumberOfPoints() const
   {
-    return d->floatGrid.GetXdim() * d->floatGrid.GetYdim() * d->floatGrid.GetZdim();
+    // Widen before multiplying and clamp: the int product overflows for
+    // large grids.
+    const long long total =
+      static_cast<long long>(d->floatGrid.GetXdim()) *
+      d->floatGrid.GetYdim() * d->floatGrid.GetZdim();
+    if (total > std::numeric_limits<int>::max())
+      return std::numeric_limits<int>::max();
+    if (total < std::numeric_limits<int>::min())
+      return std::numeric_limits<int>::min();
+    return static_cast<int>(total);
   }
 
   void OBGridData::GetNumberOfSteps( int steps[ 3 ] ) const
