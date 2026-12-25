@@ -1725,6 +1725,7 @@ namespace OpenBabel {
     OBAtom *atom = mol.NewAtom();
     int hcount = 0;
     int charge=0;
+    bool hascharge=false; // also set for an explicit zero, as in [C+0]
     int rad=0;
     int clval=0;
     char tmpc[2];
@@ -1775,13 +1776,16 @@ namespace OpenBabel {
             }
             break;
           case '-':
-            if (charge) {
+            if (hascharge) {
               obErrorLog.ThrowError(__FUNCTION__, "Charge can only be specified once", obWarning);
               return false;
             }
+            hascharge = true;
             while (*++_ptr == '-')
               charge--; // handle [O--]
             if (charge == 0) {
+              if (!isdigit(*_ptr)) // handle [Cl-]
+                charge = -1;
               while (isdigit(*_ptr)) { // handle [O-2]
                 charge = charge * 10 - ((*_ptr++) - '0');
                 // Reject magnitudes beyond ±999 — also bounds the value
@@ -1791,21 +1795,22 @@ namespace OpenBabel {
                   return false;
                 }
               }
-              if (charge == 0) // handle [Cl-]
-                charge = -1;
             }
             else
               charge--; // finish handling [Ca++]
             _ptr--;
             break;
           case '+':
-            if (charge) {
+            if (hascharge) {
               obErrorLog.ThrowError(__FUNCTION__, "Charge can only be specified once", obWarning);
               return false;
             }
+            hascharge = true;
             while (*++_ptr == '+')
               charge++; // handle [Ca++]
             if (charge == 0) {
+              if (!isdigit(*_ptr)) // handle [Na+]
+                charge = 1;
               while (isdigit(*_ptr)) { // handle [Ca+2]
                 charge = charge * 10 + ((*_ptr++) - '0');
                 if (charge > 999) {
@@ -1813,8 +1818,6 @@ namespace OpenBabel {
                   return false;
                 }
               }
-              if (charge == 0) // handle [Na+]
-                charge = 1;
             }
             else
               charge++; // finish handling [Ca++]
