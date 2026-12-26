@@ -50,7 +50,7 @@ int datatest(int argc, char* argv[])
   cout << "# Unit tests for data tables \n";
 
   // the number of tests for "prove"
-  cout << "1..2\n";
+  cout << "1..6\n";
 
   cout << "ok 1\n"; // for loading tests
 
@@ -59,6 +59,22 @@ int datatest(int argc, char* argv[])
     cout << "ok 2\n";
   else
     cout << "not ok 2\n";
+
+  // van der Waals radii from Table 12 of https://doi.org/10.1021/jp8111556
+  const double vdw[3] = { 1.93, 2.17, 2.06 }; // In, Sn, Sb
+  for (unsigned int i = 0; i < 3; ++i) {
+    if ( fabs(OBElements::GetVdwRad(49 + i) - vdw[i]) < 1e-3 )
+      cout << "ok " << 3 + i << "\n";
+    else
+      cout << "not ok " << 3 + i << "\n";
+  }
+
+  // standard atomic weight of Sn from https://www.ciaaw.org/tin.htm
+  mass = OBElements::GetMass(50);
+  if ( fabs(mass - 118.710 ) < 1e-3 )
+    cout << "ok 6\n";
+  else
+    cout << "not ok 6\n";
 
   return(0);
 }
